@@ -2,13 +2,9 @@ import { useLocation } from 'react-router';
 import { useState, useEffect } from 'react';
 import { getItemData } from '../services/lolData.ts';
 import { Champion } from '../types';
+import ItemTooltip, { ItemType } from '../components/ItemTooltip';
 
-type ItemType = {
-  stats: Record<string, number>;
-  image: { full: string };
-  name: string;
-  maps?: Record<string, boolean>;
-};
+const SUMMONERS_RIFT_MAP_ID = '11';
 
 const ChampBuilder = () => {
   const location = useLocation();
@@ -24,6 +20,18 @@ const ChampBuilder = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [userInput, setUserInput] = useState<string>('');
   const [itemSlots, setItemSlots] = useState<(ItemType | null)[]>(Array(6).fill(null));
+  const [hovered, setHovered] = useState<{ item: ItemType; x: number; y: number } | null>(null);
+
+  const hoverHandlers = (item: ItemType | null) =>
+    item
+      ? {
+          onMouseEnter: (e: React.MouseEvent) => setHovered({ item, x: e.clientX, y: e.clientY }),
+          onMouseMove: (e: React.MouseEvent) => setHovered({ item, x: e.clientX, y: e.clientY }),
+          onMouseLeave: () => setHovered(null),
+        }
+      : {};
+
+  const formatStat = (n: number) => Number(n.toFixed(3));
 
   const statKeyMap: Record<string, string> = {
     FlatHPPoolMod: 'hp',
@@ -39,9 +47,23 @@ const ChampBuilder = () => {
 
   const getItems = async () => {
     const data = await getItemData();
-    const validItems = Object.values(data).filter(
-      (item: any) => item.maps?.['11']
-    ) as ItemType[];
+    const seenNames = new Set<string>();
+    const validItems = Object.entries(data)
+      // Lowest ID first, so the base SR version wins when names collide.
+      .sort(([a], [b]) => Number(a) - Number(b))
+      .filter(([id, item]) => {
+        const isSummonersRift = item.maps?.[SUMMONERS_RIFT_MAP_ID];
+        // 6-digit IDs (e.g. 32xxxx, 66xxxx) are copies of SR items for other game modes.
+        const isBaseItem = /^\d{4}$/.test(id);
+        const isChampionLocked = Boolean(item.requiredChampion || item.requiredAlly);
+        // Purchasable items, plus upgrades like Muramana / Seraph's that transform from one.
+        const isObtainable = item.gold?.purchasable || Boolean(item.specialRecipe);
+        if (!isSummonersRift || !isBaseItem || isChampionLocked || !isObtainable) return false;
+        if (seenNames.has(item.name)) return false;
+        seenNames.add(item.name);
+        return true;
+      })
+      .map(([, item]) => item as ItemType);
     setItems(validItems);
     setAllItems(validItems);
     setLoading(false);
@@ -87,6 +109,7 @@ const ChampBuilder = () => {
   const handleRemoveItem = (index: number) => {
     const newSlots = [...itemSlots];
     newSlots[index] = null;
+    setHovered(null);
     setItemSlots(newSlots);
     updateStats(newSlots);
   };
@@ -117,15 +140,24 @@ const ChampBuilder = () => {
             <div className="col-span-2 sm:w-full text-xl font-bold text-center sm:text-left">
               {champ.name}
             </div>
-            {Object.entries(champStats).map(([key, value]) => (
-              <div
-                key={key}
-                className="bg-stone-800 p-2 rounded shadow w-full sm:w-40"
-              >
-                <h3 className="text-sm text-stone-400">{key}</h3>
-                <h3 className="text-md font-semibold">{value}</h3>
-              </div>
-            ))}
+            {Object.entries(champStats).map(([key, value]) => {
+              const bonus = Number(value) - (Number(baseStats[key]) || 0);
+              const boosted = bonus > 0;
+              return (
+                <div
+                  key={key}
+                  className={`p-2 rounded shadow w-full sm:w-40 transition-colors ${
+                    boosted ? 'bg-green-950 border border-green-700' : 'bg-stone-800 border border-transparent'
+                  }`}
+                >
+                  <h3 className={`text-sm ${boosted ? 'text-green-300' : 'text-stone-400'}`}>{key}</h3>
+                  <h3 className={`text-md font-semibold ${boosted ? 'text-green-400' : ''}`}>
+                    {formatStat(Number(value))}
+                    {boosted && <span className="ml-1 text-xs font-normal">(+{formatStat(bonus)})</span>}
+                  </h3>
+                </div>
+              );
+            })}
           </div>
 
           <div className="flex gap-2 justify-center sm:justify-start">
@@ -134,6 +166,7 @@ const ChampBuilder = () => {
                 key={index}
                 className="w-12 h-12 border border-stone-700 rounded flex items-center justify-center bg-stone-900 cursor-pointer"
                 onClick={() => handleRemoveItem(index)}
+                {...hoverHandlers(slot)}
               >
                 {slot ? (
                   <img
@@ -168,6 +201,7 @@ const ChampBuilder = () => {
               <div
                 key={index}
                 onClick={() => handleAddItem(item)}
+                {...hoverHandlers(item)}
                 className="flex flex-col items-center bg-stone-800 p-2 rounded hover:bg-stone-700 cursor-pointer transition"
               >
                 <img
@@ -180,6 +214,15 @@ const ChampBuilder = () => {
             ))}
         </div>
       </div>
+
+      {hovered && (
+        <ItemTooltip
+          item={hovered.item}
+          imageURL={`${itemBaseURL}${hovered.item.image.full}`}
+          x={hovered.x}
+          y={hovered.y}
+        />
+      )}
     </div>
   );
 };
