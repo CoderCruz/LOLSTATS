@@ -9,11 +9,15 @@ import Nav from './components/Nav.tsx';
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <Nav />
-      <Routes>
-        <Route index path="/" element={<App />} />
-        <Route path="/champ-builder" element={<ChampBuilder />} />
-      </Routes>
+      <div className="min-h-dvh wide:h-dvh flex flex-col bg-gray-950">
+        <Nav />
+        <main className="flex-1 flex flex-col wide:min-h-0 wide:overflow-y-auto">
+          <Routes>
+            <Route index path="/" element={<App />} />
+            <Route path="/champ-builder" element={<ChampBuilder />} />
+          </Routes>
+        </main>
+      </div>
     </BrowserRouter>
   </StrictMode>,
 )

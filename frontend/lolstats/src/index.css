@@ -1,1 +1,45 @@
 @import "tailwindcss";
+
+/* Side-by-side layout: large screens (iPad landscape, desktop) or a dual-screen device spanning both screens. */
+@custom-variant wide {
+  @media (width >= 64rem) {
+    @slot;
+  }
+  @media (horizontal-viewport-segments: 2) {
+    @slot;
+  }
+}
+
+/* Horizontal padding that clears the iPhone notch / Dynamic Island in landscape. */
+@utility safe-x {
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+@layer base {
+  html {
+    background-color: var(--color-gray-950);
+    color-scheme: dark;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    background-color: var(--color-gray-950);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  input {
+    touch-action: manipulation;
+  }
+}
+
+/* Dual-screen devices (e.g. Surface Duo, foldables): put each pane on its own screen, clear of the hinge. */
+@media (horizontal-viewport-segments: 2) {
+  .builder-left {
+    width: env(viewport-segment-width 0 0);
+    margin-right: calc(env(viewport-segment-left 1 0) - env(viewport-segment-right 0 0));
+  }
+}
