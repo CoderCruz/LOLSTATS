@@ -1,5 +1,6 @@
 import { Champion } from '../types';
 import { useNavigate } from "react-router";
+import GameImage from './GameImage';
 import { getChampData } from '../services/lolData.ts';
 
 interface ChampIconProps {
@@ -9,13 +10,11 @@ interface ChampIconProps {
 const ChampIcon = ({ champData }: ChampIconProps) => {
   const navigate = useNavigate();
   const champsArray = Object.values(champData);
-  const imageBaseURL = 'https://ddragon.leagueoflegends.com/cdn/15.2.1/img/champion/';
 
   const navigateChampBuilder = async (name: string) => {
     const champInfo = await getChampData(name, champsArray);
-    navigate('/champ-builder', {
-      state: champInfo,
-    });
+    if (!champInfo) return;
+    navigate(`/champ-builder?champ=${encodeURIComponent(champInfo.id)}`, { state: champInfo });
   };
 
   return (
@@ -28,8 +27,9 @@ const ChampIcon = ({ champData }: ChampIconProps) => {
             className="bg-stone-800 hover:bg-stone-700 active:bg-stone-700 cursor-pointer p-2 rounded-md text-center transition duration-150"
             onClick={() => navigateChampBuilder(champ.name)}
           >
-            <img
-              src={`${imageBaseURL}${champ.image.full}`}
+            <GameImage
+              kind="champion"
+              file={champ.image.full}
               alt={`Image of ${champ.name}`}
               className="w-16 h-16 sm:w-20 sm:h-20 object-contain mx-auto rounded"
               loading="lazy"

@@ -41,13 +41,7 @@ const Nav = () => {
   };
 
   const handleSelect = (champ: Champion) => {
-    navigate('/champ-builder', {
-      state: {
-        name: champ.name,
-        image: champ.image,
-        stats: champ.stats,
-      },
-    });
+    navigate(`/champ-builder?champ=${encodeURIComponent(champ.id)}`, { state: champ });
 
     setUserInput('');
     setRecommendations([]);

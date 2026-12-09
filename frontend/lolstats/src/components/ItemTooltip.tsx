@@ -1,3 +1,6 @@
+import { ReactNode } from 'react';
+import GameImage from './GameImage';
+
 export type ItemType = {
   stats: Record<string, number>;
   image: { full: string };
@@ -52,13 +55,13 @@ const parseDescription = (description = '') => {
   return { stats, effects };
 };
 
-export const ItemDetails = ({ item, imageURL }: { item: ItemType; imageURL: string }) => {
+export const ItemDetails = ({ item }: { item: ItemType }) => {
   const { stats, effects } = parseDescription(item.description);
 
   return (
     <>
       <div className="flex items-center gap-3 mb-2">
-        <img src={imageURL} alt={item.name} className="w-12 h-12 rounded border border-stone-700" />
+        <GameImage kind="item" file={item.image.full} alt={item.name} className="w-12 h-12 shrink-0 rounded border border-stone-700" />
         <div>
           <div className="font-semibold text-stone-100">{item.name}</div>
           {item.gold && <div className="text-yellow-400 text-xs">{item.gold.total} gold</div>}
@@ -94,24 +97,17 @@ export const ItemDetails = ({ item, imageURL }: { item: ItemType; imageURL: stri
   );
 };
 
-interface ItemTooltipProps {
-  item: ItemType;
-  imageURL: string;
-  x: number;
-  y: number;
-}
-
 const TOOLTIP_WIDTH = 320;
 const OFFSET = 16;
 
-// Floating tooltip that follows the cursor (mouse / trackpad devices).
-const ItemTooltip = ({ item, imageURL, x, y }: ItemTooltipProps) => {
-  const width = Math.min(TOOLTIP_WIDTH, window.innerWidth - 16);
-  const flipX = x + OFFSET + width > window.innerWidth;
+// Floating panel that follows the cursor (mouse / trackpad devices).
+export const FloatingPanel = ({ x, y, width = TOOLTIP_WIDTH, children }: { x: number; y: number; width?: number; children: ReactNode }) => {
+  const w = Math.min(width, window.innerWidth - 16);
+  const flipX = x + OFFSET + w > window.innerWidth;
   const flipY = y > window.innerHeight / 2;
   const style: React.CSSProperties = {
-    width,
-    left: flipX ? Math.max(8, x - OFFSET - width) : x + OFFSET,
+    width: w,
+    left: flipX ? Math.max(8, x - OFFSET - w) : x + OFFSET,
     ...(flipY ? { bottom: window.innerHeight - y + OFFSET } : { top: y + OFFSET }),
   };
 
@@ -120,38 +116,30 @@ const ItemTooltip = ({ item, imageURL, x, y }: ItemTooltipProps) => {
       style={style}
       className="fixed z-50 pointer-events-none bg-gray-900 border border-stone-600 rounded-md shadow-xl p-3 text-sm text-stone-300 max-h-[80dvh] overflow-hidden"
     >
-      <ItemDetails item={item} imageURL={imageURL} />
+      {children}
     </div>
   );
 };
 
-interface ItemSheetProps {
-  item: ItemType;
-  imageURL: string;
-  actionLabel?: string;
-  actionDisabled?: boolean;
-  onAction?: () => void;
-  onClose: () => void;
-}
-
 // Bottom sheet used on touch devices (iPhone / iPad), where there is no hover.
-export const ItemSheet = ({ item, imageURL, actionLabel, actionDisabled, onAction, onClose }: ItemSheetProps) => (
-  <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={item.name}>
+export const BottomSheet = ({
+  label,
+  onClose,
+  children,
+  actions,
+}: {
+  label: string;
+  onClose: () => void;
+  children: ReactNode;
+  actions?: ReactNode;
+}) => (
+  <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={label}>
     <button type="button" aria-label="Close" className="absolute inset-0 bg-black/60" onClick={onClose} />
     <div className="relative w-full sm:max-w-md max-h-[85dvh] overflow-y-auto overscroll-contain bg-gray-900 border border-stone-700 rounded-t-2xl sm:rounded-2xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] text-sm text-stone-300 shadow-2xl">
       <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-stone-600 sm:hidden" />
-      <ItemDetails item={item} imageURL={imageURL} />
+      {children}
       <div className="mt-4 flex gap-2">
-        {actionLabel && onAction && (
-          <button
-            type="button"
-            disabled={actionDisabled}
-            onClick={onAction}
-            className="flex-1 min-h-11 rounded-lg bg-green-700 font-semibold text-white active:bg-green-800 disabled:bg-stone-700 disabled:text-stone-400"
-          >
-            {actionLabel}
-          </button>
-        )}
+        {actions}
         <button
           type="button"
           onClick={onClose}
@@ -162,6 +150,48 @@ export const ItemSheet = ({ item, imageURL, actionLabel, actionDisabled, onActio
       </div>
     </div>
   </div>
+);
+
+interface ItemTooltipProps {
+  item: ItemType;
+  x: number;
+  y: number;
+}
+
+const ItemTooltip = ({ item, x, y }: ItemTooltipProps) => (
+  <FloatingPanel x={x} y={y}>
+    <ItemDetails item={item} />
+  </FloatingPanel>
+);
+
+interface ItemSheetProps {
+  item: ItemType;
+  actionLabel?: string;
+  actionDisabled?: boolean;
+  onAction?: () => void;
+  onClose: () => void;
+}
+
+export const ItemSheet = ({ item, actionLabel, actionDisabled, onAction, onClose }: ItemSheetProps) => (
+  <BottomSheet
+    label={item.name}
+    onClose={onClose}
+    actions={
+      actionLabel &&
+      onAction && (
+        <button
+          type="button"
+          disabled={actionDisabled}
+          onClick={onAction}
+          className="flex-1 min-h-11 rounded-lg bg-green-700 font-semibold text-white active:bg-green-800 disabled:bg-stone-700 disabled:text-stone-400"
+        >
+          {actionLabel}
+        </button>
+      )
+    }
+  >
+    <ItemDetails item={item} />
+  </BottomSheet>
 );
 
 export default ItemTooltip;
